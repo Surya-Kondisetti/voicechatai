@@ -1,75 +1,174 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  Animated,
+  Dimensions,
+  FlatList,
+  Keyboard,
+  KeyboardAvoidingView,
+  Platform,
+  StyleSheet,
+  TouchableWithoutFeedback,
+  View
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { HelloWave } from '@/components/HelloWave';
-import ParallaxScrollView from '@/components/ParallaxScrollView';
-import { ThemedText } from '@/components/ThemedText';
-import { ThemedView } from '@/components/ThemedView';
+import { ChatHeader } from '@/components/ChatHeader';
+import { ChatInput } from '@/components/ChatInput';
+import { ChatMessage } from '@/components/ChatMessage';
+import { EmptyChat } from '@/components/EmptyChat';
+import { ThinkingIndicator } from '@/components/ThinkingIndicator';
+import VoiceChat from '@/components/VoiceChat';
+import { useTheme } from '@/hooks/useTheme';
+import { generateAIResponse } from '@/services/ai-service';
+import { useChatStore } from '@/store/chat-store';
 
-export default function HomeScreen() {
+export default function ChatScreen() {
+  const { colors, isDark } = useTheme();
+  const insets = useSafeAreaInsets();
+  const { messages, addMessage, clearMessages, isLoading, setLoading } = useChatStore();
+  const flatListRef = useRef<FlatList>(null);
+  const windowWidth = Dimensions.get('window').width;
+  const [showThinking, setShowThinking] = useState(false);
+  const thinkingOpacity = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    if (messages.length > 0) {
+      setTimeout(() => {
+        flatListRef.current?.scrollToEnd({ animated: true });
+      }, 100);
+    }
+  }, [messages]);
+
+  useEffect(() => {
+    if (isLoading) {
+      setShowThinking(true);
+      Animated.timing(thinkingOpacity, {
+        toValue: 1,
+        duration: 300,
+        useNativeDriver: true,
+      }).start();
+    } else {
+      Animated.timing(thinkingOpacity, {
+        toValue: 0,
+        duration: 200,
+        useNativeDriver: true,
+      }).start(() => {
+        setShowThinking(false);
+      });
+    }
+  }, [isLoading]);
+
+  const handleSendMessage = async (text: string, attachments?: any[]) => {
+    // Add user message
+    addMessage({
+      role: 'user',
+      content: text,
+      attachments,
+    });
+
+    // Generate AI response
+    setLoading(true);
+    try {
+      const aiResponse = await generateAIResponse([
+        ...messages,
+        { 
+          id: 'temp', 
+          role: 'user', 
+          content: text, 
+          timestamp: Date.now(),
+          attachments 
+        }
+      ]);
+      
+      addMessage({
+        role: 'assistant',
+        content: aiResponse,
+      });
+    } catch (error) {
+      addMessage({
+        role: 'assistant',
+        content: "I'm sorry, I couldn't process your request. Please try again later.",
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const renderFooter = () => {
+    if (!showThinking) return null;
+    
+    return (
+      <Animated.View style={{ opacity: thinkingOpacity }}>
+        <ThinkingIndicator />
+      </Animated.View>
+    );
+  };
+
   return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
+    <KeyboardAvoidingView
+      style={[styles.container, { backgroundColor: colors.background }]}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 0}
+    >
+      <StatusBar style={isDark ? 'light' : 'dark'} />
+      
+      <View style={{ paddingTop: insets.top }}>
+        <ChatHeader onClearChat={clearMessages} />
+      </View>
+      
+      <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
+        <View style={styles.chatContainer}>
+          {messages.length === 0 ? (
+            <EmptyChat onSuggestionPress={handleSendMessage} />
+          ) : (
+            <FlatList
+              ref={flatListRef}
+              data={messages}
+              keyExtractor={(item) => item.id}
+              renderItem={({ item, index }) => (
+                <ChatMessage 
+                  message={item} 
+                  isLast={index === messages.length - 1} 
+                />
+              )}
+              contentContainerStyle={[
+                styles.messageList,
+                {
+                  maxWidth: windowWidth > 800 ? 700 : windowWidth,
+                  alignSelf: 'center',
+                  width: '100%'
+                }
+              ]}
+              showsVerticalScrollIndicator={false}
+              ListFooterComponent={renderFooter}
+            />
+          )}
+        </View>
+      </TouchableWithoutFeedback>
+      
+      <View style={[styles.inputContainer, { paddingBottom: insets.bottom }]}>
+        <VoiceChat />
+        <ChatInput onSend={handleSendMessage} isLoading={isLoading} />
+      </View>
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  titleContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+  container: {
+    flex: 1,
   },
-  stepContainer: {
-    gap: 8,
-    marginBottom: 8,
+  chatContainer: {
+    flex: 1,
   },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
+  messageList: {
+    paddingVertical: 16,
+    paddingHorizontal: 8,
+  },
+  inputContainer: {
+    borderTopWidth: 1,
+    borderTopColor: '#e0e0e0',
+    backgroundColor: '#fff',
   },
 });

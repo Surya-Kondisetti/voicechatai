@@ -1,26 +1,34 @@
-/**
- * Below are the colors that are used in the app. The colors are defined in the light and dark mode.
- * There are many other ways to style your app. For example, [Nativewind](https://www.nativewind.dev/), [Tamagui](https://tamagui.dev/), [unistyles](https://reactnativeunistyles.vercel.app), etc.
- */
-
-const tintColorLight = '#0a7ea4';
-const tintColorDark = '#fff';
-
-export const Colors = {
-  light: {
-    text: '#11181C',
-    background: '#fff',
-    tint: tintColorLight,
-    icon: '#687076',
-    tabIconDefault: '#687076',
-    tabIconSelected: tintColorLight,
-  },
-  dark: {
-    text: '#ECEDEE',
-    background: '#151718',
-    tint: tintColorDark,
-    icon: '#9BA1A6',
-    tabIconDefault: '#9BA1A6',
-    tabIconSelected: tintColorDark,
-  },
-};
+export const colors = {
+    light: {
+      primary: '#4A6FA5',
+      secondary: '#47B881',
+      accent: '#FF6B6B',
+      tertiary: '#FFD166',
+      background: '#FFFFFF',
+      card: '#F8F9FA',
+      text: '#1A1A1A',
+      subtext: '#6E7A8A',
+      border: '#E1E4E8',
+      userBubble: '#47B881',
+      userBubbleText: '#FFFFFF',
+      botBubble: '#F0F2F5',
+      botBubbleText: '#1A1A1A',
+      inputBackground: '#F0F2F5',
+    },
+    dark: {
+      primary: '#5D7EB5',
+      secondary: '#4CC38A',
+      accent: '#FF8080',
+      tertiary: '#FFE066',
+      background: '#121212',
+      card: '#1E1E1E',
+      text: '#F5F5F5',
+      subtext: '#A0A0A0',
+      border: '#2C2C2C',
+      userBubble: '#4CC38A',
+      userBubbleText: '#FFFFFF',
+      botBubble: '#2C2C2C',
+      botBubbleText: '#F5F5F5',
+      inputBackground: '#2C2C2C',
+    }
+  };
